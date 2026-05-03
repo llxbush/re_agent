@@ -1,2 +1,1 @@
-"""Repository placeholders for reports, watchlists, and source payloads."""
-
+"""研究报告、观察列表和原始响应的仓储占位模块。"""

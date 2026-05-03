@@ -1,53 +1,71 @@
-# Backend Architecture
+# 后端架构
 
-The backend is designed as a layered system. The agent should call stable internal tools, not vendor-specific APIs directly.
+后端按分层架构设计。Agent 应该调用稳定的内部工具，而不是直接依赖某个外部数据源的 API。
 
-## Target Shape
+## 目标结构
 
 ```mermaid
 flowchart TD
-    UI["Web / CLI"] --> API["api<br/>FastAPI routes"]
-    API --> WF["workflows<br/>research pipelines"]
-    WF --> AG["agents<br/>fundamental/news/technical/risk"]
-    AG --> TOOLS["tools<br/>agent-callable functions"]
-    TOOLS --> SVC["services<br/>business use cases"]
-    SVC --> DATA["data<br/>market providers + normalization"]
-    SVC --> STORE["storage<br/>repositories + persistence"]
-    DATA --> EXT["external sources<br/>Tushare / AkShare / CNINFO / HKEX / SEC"]
+    UI["Web / CLI"] --> API["api<br/>FastAPI 路由"]
+    API --> WF["workflows<br/>研究流程编排"]
+    WF --> AG["agents<br/>财报/消息/技术/风险"]
+    AG --> TOOLS["tools<br/>Agent 可调用工具"]
+    TOOLS --> SVC["services<br/>业务用例编排"]
+    SVC --> DATA["data<br/>数据源适配与归一化"]
+    SVC --> STORE["storage<br/>仓储与持久化"]
+    DATA --> EXT["外部数据源<br/>Tushare / AkShare / CNINFO / HKEX / SEC"]
+    DATA --> QMYSQL["quant MySQL<br/>已有行情与均线"]
+    STORE --> CACHE[".data/cache<br/>原始响应缓存"]
     STORE --> DB["Postgres / SQLite"]
 ```
 
-## Package Layout
+## 包结构
 
 ```text
 src/re_agent/
-  api/          FastAPI app, routes, dependency wiring
-  agents/       LLM agent definitions and prompts
-  core/         settings, logging, common errors
-  data/         provider adapters and normalized market models
-  services/     application services such as research generation
-  storage/      database models and repositories
-  tools/        deterministic tools exposed to agents
-  workflows/    graph orchestration for multi-step research
+  api/          FastAPI 应用、路由和依赖注入
+  agents/       LLM Agent 定义和提示词
+  core/         配置、日志和通用错误
+  data/         数据源适配器和归一化市场模型
+  services/     研究报告生成等应用服务
+  storage/      数据库模型和仓储接口
+  tools/        暴露给 Agent 的确定性工具
+  workflows/    多步骤研究流程编排
 ```
 
-## Data Layer Direction
+## 数据层方向
 
-The project is A-share first.
+项目以 A股为优先市场。
 
-- `TushareProvider`: preferred for structured financial statements if a token is available.
-- `AkShareProvider`: useful for fast local prototyping and public data exploration.
-- `CninfoProvider`: source documents and announcements from official disclosure pages.
-- `SecEdgarProvider`: kept for future US equity expansion.
+- `TushareProvider`：如果有 token，优先用于结构化财报数据。
+- `AkShareProvider`：适合快速本地原型和公开数据探索。
+- `QuantMysqlMarketDataProvider`：读取 `quant` 项目已入库的日线行情。
+- `CninfoProvider`：用于获取官方披露页面中的公告和报告原文。
+- `SecEdgarProvider`：保留给未来美股扩展。
 
-Provider outputs must be normalized into internal dataclasses before any agent sees them.
+所有 Provider 输出都必须先归一化为内部 dataclass，Agent 不能直接消费外部数据源的原始结构。
 
-## Near-Term Development Order
+## 缓存与已有数据
 
-1. Data provider interfaces and normalized models.
-2. A-share structured statement provider.
-3. Local cache and raw payload archival.
-4. Agent-callable data tools.
-5. Single-symbol research workflow.
-6. Watchlist and investment thesis tracking.
+行情数据优先复用 `quant` 项目的 MySQL：
 
+- `instruments`：股票基础信息。
+- `daily_bars`：日线 OHLCV。
+- `daily_bar_indicators`：已有均线指标。
+
+本项目自己的文件缓存放在 `.data/cache`，主要用于：
+
+- AkShare 原始 records。
+- 财务指标原始响应。
+- 后续公告、新闻、研报等文本源。
+
+这个分工可以避免重复下载大规模行情，同时保留本项目调试 Agent 所需的可复现原始响应。
+
+## 近期开发顺序
+
+1. 数据 Provider 接口和归一化模型。
+2. A股结构化财报 Provider。
+3. 本地缓存和原始响应归档。
+4. Agent 可调用的数据工具。
+5. 单股票研究工作流。
+6. Watchlist 和投资假设追踪。

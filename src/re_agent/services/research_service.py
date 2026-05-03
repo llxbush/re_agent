@@ -10,8 +10,7 @@ class ResearchRequest:
 
 
 class ResearchService:
-    """Coordinates research workflows for one symbol or a stock pool."""
+    """协调单股票或股票池的研究工作流。"""
 
     def generate_single_symbol_report(self, request: ResearchRequest) -> str:
         raise NotImplementedError
-

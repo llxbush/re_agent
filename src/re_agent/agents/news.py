@@ -1,2 +1,1 @@
-"""News and announcement analysis agent placeholder."""
-
+"""新闻和公告分析 Agent 占位模块。"""

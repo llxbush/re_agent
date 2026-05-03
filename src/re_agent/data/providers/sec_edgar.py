@@ -24,7 +24,7 @@ SEC_TICKER_MAP_URL = "https://www.sec.gov/files/company_tickers.json"
 
 
 class SecEdgarError(RuntimeError):
-    """Raised when SEC EDGAR data cannot be fetched or parsed."""
+    """SEC EDGAR 数据获取或解析失败时抛出。"""
 
 
 def default_json_fetcher(url: str, user_agent: str) -> dict[str, Any]:
@@ -33,12 +33,12 @@ def default_json_fetcher(url: str, user_agent: str) -> dict[str, Any]:
         with urlopen(request, timeout=30) as response:
             return json.loads(response.read().decode("utf-8"))
     except HTTPError as exc:
-        raise SecEdgarError(f"SEC request failed with HTTP {exc.code}: {url}") from exc
+        raise SecEdgarError(f"SEC 请求失败，HTTP {exc.code}: {url}") from exc
 
 
 @dataclass
 class SecEdgarProvider(FinancialDataProvider):
-    """Financial data provider backed by official SEC EDGAR JSON APIs."""
+    """基于 SEC EDGAR 官方 JSON API 的美股财务数据 Provider。"""
 
     user_agent: str | None = None
     fetch_json: Callable[[str, str], dict[str, Any]] = default_json_fetcher
@@ -51,7 +51,7 @@ class SecEdgarProvider(FinancialDataProvider):
         ticker_map = self._ticker_map()
         item = ticker_map.get(symbol.upper())
         if item is None:
-            raise SecEdgarError(f"Unknown SEC ticker: {symbol}")
+            raise SecEdgarError(f"未知 SEC 股票代码：{symbol}")
 
         return CompanyIdentity(
             symbol=symbol.upper(),
@@ -125,12 +125,12 @@ class SecEdgarProvider(FinancialDataProvider):
 
     def _submissions(self, cik: str | None) -> dict[str, Any]:
         if not cik:
-            raise SecEdgarError("CIK is required for SEC submissions")
+            raise SecEdgarError("获取 SEC submissions 需要 CIK")
         return self.fetch_json(f"{SEC_SUBMISSIONS_URL}/CIK{cik}.json", self.user_agent or "")
 
     def _companyfacts(self, cik: str | None) -> dict[str, Any]:
         if not cik:
-            raise SecEdgarError("CIK is required for SEC companyfacts")
+            raise SecEdgarError("获取 SEC companyfacts 需要 CIK")
         return self.fetch_json(f"{SEC_COMPANYFACTS_URL}/CIK{cik}.json", self.user_agent or "")
 
     @staticmethod
@@ -223,4 +223,3 @@ def _statement_type_for_metric(metric_name: str) -> StatementType | None:
     if metric_name in cash_flow_metrics:
         return StatementType.CASH_FLOW
     return None
-

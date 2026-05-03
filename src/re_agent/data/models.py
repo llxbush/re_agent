@@ -16,6 +16,7 @@ class StatementType(str, Enum):
     INCOME = "income"
     BALANCE_SHEET = "balance_sheet"
     CASH_FLOW = "cash_flow"
+    FINANCIAL_INDICATOR = "financial_indicator"
 
 
 @dataclass(frozen=True)
@@ -54,3 +55,20 @@ class FilingDocument:
     report_date: date | None
     primary_document: str | None
     source_url: str
+
+
+@dataclass(frozen=True)
+class PriceBar:
+    symbol: str
+    market: Market
+    trade_date: date
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: float | None = None
+    amount: float | None = None
+    pct_change: float | None = None
+    turnover_rate: float | None = None
+    source: str | None = None
+    raw: dict[str, Any] = field(default_factory=dict)

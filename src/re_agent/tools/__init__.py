@@ -1,2 +1,1 @@
-"""Deterministic tools exposed to agents."""
-
+"""暴露给 Agent 的确定性工具。"""

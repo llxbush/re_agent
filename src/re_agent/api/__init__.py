@@ -1,2 +1,1 @@
-"""HTTP API layer."""
-
+"""HTTP API 层。"""

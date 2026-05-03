@@ -1,2 +1,1 @@
-"""Market price and technical indicator tools for agents."""
-
+"""Agent 可调用的行情和技术指标工具。"""

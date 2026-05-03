@@ -1,2 +1,1 @@
-"""Investment research agent."""
-
+"""投资研究 Agent。"""

@@ -1,2 +1,1 @@
-"""Technical analysis agent placeholder."""
-
+"""技术分析 Agent 占位模块。"""

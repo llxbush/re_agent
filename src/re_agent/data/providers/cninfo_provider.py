@@ -5,10 +5,9 @@ from re_agent.data.providers.base import FinancialDataProvider
 
 
 class CninfoProvider(FinancialDataProvider):
-    """Placeholder for official A-share announcements and report documents.
+    """巨潮资讯公告和报告原文 Provider 占位模块。
 
-    CNINFO is best treated as a source document provider. Structured metrics
-    should still be normalized through the shared data models before use.
+    巨潮资讯更适合作为官方原文数据源。结构化指标仍然需要通过共享数据模型归一化后再使用。
     """
 
     def get_company(self, symbol: str) -> CompanyIdentity:
@@ -19,4 +18,3 @@ class CninfoProvider(FinancialDataProvider):
 
     def get_financial_metrics(self, symbol: str) -> list[FinancialMetric]:
         raise NotImplementedError
-

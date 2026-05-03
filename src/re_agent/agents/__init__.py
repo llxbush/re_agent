@@ -1,2 +1,1 @@
-"""Agent definitions for investment research roles."""
-
+"""投资研究相关的 Agent 定义。"""

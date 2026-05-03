@@ -1,2 +1,1 @@
-"""Data collection and normalization layer."""
-
+"""数据采集和归一化层。"""

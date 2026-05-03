@@ -1,2 +1,1 @@
-"""Core backend configuration and shared utilities."""
-
+"""后端核心配置和共享工具。"""

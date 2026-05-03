@@ -1,2 +1,1 @@
-"""Fundamental analysis agent placeholder."""
-
+"""基本面分析 Agent 占位模块。"""

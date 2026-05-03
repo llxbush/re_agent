@@ -5,7 +5,7 @@ from re_agent.data.providers.base import FinancialDataProvider
 
 
 class TushareProvider(FinancialDataProvider):
-    """Placeholder for A-share structured financial statements via Tushare."""
+    """Tushare A股结构化财报 Provider 占位模块。"""
 
     def __init__(self, token: str | None = None) -> None:
         self.token = token
@@ -18,4 +18,3 @@ class TushareProvider(FinancialDataProvider):
 
     def get_financial_metrics(self, symbol: str) -> list[FinancialMetric]:
         raise NotImplementedError
-

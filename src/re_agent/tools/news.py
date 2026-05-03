@@ -1,2 +1,1 @@
-"""News and announcement tools for agents."""
-
+"""Agent 可调用的新闻和公告工具。"""

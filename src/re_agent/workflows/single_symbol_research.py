@@ -1,2 +1,1 @@
-"""Single-symbol research workflow placeholder."""
-
+"""单股票研究工作流占位模块。"""

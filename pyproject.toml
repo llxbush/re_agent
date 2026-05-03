@@ -1,7 +1,7 @@
 [project]
 name = "re-agent"
 version = "0.1.0"
-description = "A-share first investment research agent backend."
+description = "A股优先的投资研究 Agent 后端。"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",
@@ -20,6 +20,10 @@ dev = [
 cn-data = [
     "akshare>=1.14",
     "tushare>=1.4",
+]
+mysql = [
+    "sqlalchemy>=2.0",
+    "pymysql>=1.1",
 ]
 agent = [
     "langgraph>=0.2",
