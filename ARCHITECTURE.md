@@ -33,6 +33,23 @@ src/re_agent/
   workflows/    多步骤研究流程编排
 ```
 
+## Workflow 设计
+
+`workflows` 不是固定的“财务 -> 技术 -> 新闻 -> 风险”流水线，而是研究任务的动态编排层。
+
+单股票研究入口 `single_symbol_research.py` 只负责定义用例边界，例如股票代码、研究目标和研究范围。
+真正的执行过程交给 `ResearchOrchestrator`：
+
+```text
+ResearchContext     结构化研究状态和可压缩上下文池
+ResearchPlan        动态任务队列和任务状态
+ResearchOrchestrator
+  plan -> act -> observe -> replan -> synthesize
+```
+
+早期版本先使用规则版 Planner / Executor，保证行为可测试、可复现。
+后续可以把 Planner 或 Synthesizer 替换为 LLM，但数据获取、财务计算和基础分析仍通过确定性 tools / specialist agents 完成。
+
 ## 数据层方向
 
 项目以 A股为优先市场。
