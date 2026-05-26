@@ -2,7 +2,8 @@
 
 一个以 A股为优先市场的中长期投资研究 Agent，用来辅助财报、消息面、行情和风险分析。
 
-项目会从数据层开始，逐步扩展到工具层、工作流和 Agent 编排。
+项目已经跑通第一条规则版 A股单股票研究链路，并完成了第一版 LLM 兼容适配层。
+当前策略是用确定性 tools 提供事实底座，用 DeepSeek 作为近期主力 LLM 大脑，把结构化研究结果转成更自然的交互式回答。
 
 ## 环境准备
 
@@ -25,7 +26,88 @@ python -m pip install -e ".[mysql,dev]"
 export QUANT_MYSQL_URL="mysql+pymysql://root:<password>@127.0.0.1:3306/quant?charset=utf8mb4"
 ```
 
-## 当前开发切片
+如果要接入 DeepSeek 或其他 OpenAI-compatible LLM：
+
+```bash
+export RE_AGENT_LLM_PROVIDER="deepseek"
+export RE_AGENT_LLM_BASE_URL="https://api.deepseek.com/v1"
+export RE_AGENT_LLM_API_KEY="<your-api-key>"
+export RE_AGENT_LLM_MODEL="deepseek-chat"
+```
+
+LLM API key 只放在本地环境变量或 `.env` 中，不提交到仓库。
+
+## 当前进度
+
+已完成：
+
+- FastAPI 后端基础结构。
+- A股 symbol 归一化。
+- `AkShareProvider`：公司信息、财务分析指标、三表、日线行情。
+- `JsonFileCache`：缓存 AkShare 原始 records。
+- `QuantMysqlMarketDataProvider`：读取 quant 项目已有 MySQL 行情库。
+- `tools/financials.py`：提取三表核心指标，计算同比、环比、趋势，生成 Agent 可消费的财报摘要。
+- `FundamentalAgent`：规则版基本面分析，输出 `rating`、`confidence`、`thesis`、`findings`、`open_questions`。
+- `ResearchOrchestrator`：动态研究循环骨架，维护 `ResearchContext` 和 `ResearchPlan`。
+- `ResearchService` 和 `POST /research/single-symbol` API。
+- `llm/` 统一 LLM 适配层，支持 Fake LLM 和 OpenAI-compatible chat completions。
+- `ResearchSynthesisAgent`：把规则版研究结果归纳成自然语言结论。
+- `POST /llm/complete`：本地调试用的通用 LLM 补全接口。
+
+当前测试：
+
+```bash
+python -m pytest
+```
+
+当前链路：
+
+```text
+API -> ResearchService -> SingleSymbolResearchWorkflow -> ResearchOrchestrator
+  -> FundamentalAgent -> financial tools -> AkShareProvider
+  -> optional ResearchSynthesisAgent -> DeepSeek/OpenAI-compatible LLM
+```
+
+## 本地启动
+
+`8000` 端口通常留给 quant Web，本项目可以用 `8010`：
+
+```bash
+.venv/bin/uvicorn re_agent.api.main:app --host 127.0.0.1 --port 8010
+```
+
+健康检查：
+
+```bash
+curl http://127.0.0.1:8010/health
+```
+
+单股票研究接口：
+
+```bash
+curl -X POST http://127.0.0.1:8010/research/single-symbol \
+  -H "Content-Type: application/json" \
+  -d '{"symbol":"600519","objective":"判断贵州茅台是否值得进入长期观察池"}'
+```
+
+返回里前端可以先展示：
+
+- `rating`
+- `confidence`
+- `thesis`
+- `findings`
+- `open_questions`
+- `synthesis`
+
+LLM 调试接口：
+
+```bash
+curl -X POST http://127.0.0.1:8010/llm/complete \
+  -H "Content-Type: application/json" \
+  -d '{"messages":[{"role":"user","content":"用一句话说明你已接入。"}]}'
+```
+
+## 数据 Provider 示例
 
 第一条可用链路是 A股数据 Provider：
 
@@ -62,6 +144,20 @@ provider = AkShareProvider(cache=JsonFileCache(Path(".data/cache")))
 ## 架构
 
 见 [ARCHITECTURE.md](ARCHITECTURE.md)。
+
+## 下一步方向
+
+接下来优先把 LLM 和 tools 结合起来，让模型的回答建立在可追踪的数据结果上。
+
+近期主线：
+
+- LLM：DeepSeek 作为当前主力大脑；保留 OpenAI-compatible 适配层，方便之后切换其他模型。
+- 聊天入口：让调用方传用户原话和页面上下文，由 `re_agent` 判断是否触发股票研究、行情查询、财报分析或新闻检索。
+- 行情 tools：优先读取隔壁 `quant` 项目已同步到 MySQL 的完整日 K 数据，给 LLM 提供真实 OHLCV、复权价格、均线和区间统计，防止编造股价数据。
+- 基本面 tools：把当前 AkShare/Tushare 原型沉淀成稳定的财报数据层，覆盖三表、核心财务指标、同比/环比、利润质量、偿债和现金流检查。
+- 新闻/公告 tools：公告和财报原文优先走巨潮等官方披露源；新闻先做轻量聚合与缓存，再考虑爬虫。爬虫只作为缺失数据兜底，不作为事实层唯一来源。
+
+保留当前确定性工具和规则版 Agent 作为事实底座。LLM 先负责表达、追问、解释和总结，不直接编造数据。
 
 ## 数据源策略
 

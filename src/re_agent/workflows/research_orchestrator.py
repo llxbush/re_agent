@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from re_agent.agents.fundamental import FundamentalAgent
+from re_agent.agents.synthesis import ResearchSynthesisAgent
 from re_agent.workflows.research_context import (
     ResearchContext,
     ResearchFact,
@@ -62,6 +63,7 @@ class ResearchResult:
     open_questions: list[str]
     context: ResearchContext
     plan: ResearchPlan
+    synthesis: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         """转换为可序列化结构。"""
@@ -74,6 +76,7 @@ class ResearchResult:
             "thesis": self.thesis,
             "findings": [finding.to_dict() for finding in self.findings],
             "open_questions": self.open_questions,
+            "synthesis": self.synthesis,
             "context": self.context.to_dict(),
             "plan": self.plan.to_dict(),
         }
@@ -199,6 +202,39 @@ class DefaultResearchSynthesizer:
             open_questions=list(context.open_questions),
             context=context,
             plan=plan,
+            synthesis={"mode": "rule_based"},
+        )
+
+
+@dataclass(frozen=True)
+class AgentResearchSynthesizer:
+    """由研究归纳 Agent 完成最终 synthesize 阶段。"""
+
+    synthesis_agent: ResearchSynthesisAgent
+    fallback_synthesizer: ResearchSynthesizer = field(default_factory=DefaultResearchSynthesizer)
+
+    def summarize(self, context: ResearchContext, plan: ResearchPlan) -> ResearchResult:
+        """先生成规则版结果，再交给归纳 Agent 生成自然语言 thesis。"""
+        baseline = self.fallback_synthesizer.summarize(context, plan)
+        synthesis = self.synthesis_agent.synthesize(_build_synthesis_payload(baseline))
+        thesis = synthesis.content or baseline.thesis
+        return ResearchResult(
+            symbol=baseline.symbol,
+            objective=baseline.objective,
+            scope=baseline.scope,
+            rating=baseline.rating,
+            confidence=baseline.confidence,
+            thesis=thesis,
+            findings=baseline.findings,
+            open_questions=baseline.open_questions,
+            context=baseline.context,
+            plan=baseline.plan,
+            synthesis={
+                "mode": "llm",
+                "provider": synthesis.provider,
+                "model": synthesis.model,
+                "fallback_mode": baseline.synthesis.get("mode", "rule_based"),
+            },
         )
 
 
@@ -298,4 +334,23 @@ def _build_rule_based_risk_review(context: ResearchContext) -> dict[str, Any]:
         "concerns": [finding.to_dict() for finding in concerns],
         "watch_items": [finding.to_dict() for finding in watch_items],
         "open_questions": open_questions,
+    }
+
+
+def _build_synthesis_payload(result: ResearchResult) -> dict[str, Any]:
+    """构造给 LLM 归纳 Agent 的紧凑事实 payload。"""
+    return {
+        "symbol": result.symbol,
+        "objective": result.objective,
+        "scope": result.scope,
+        "rating": result.rating,
+        "confidence": result.confidence,
+        "baseline_thesis": result.thesis,
+        "findings": [finding.to_dict() for finding in result.findings],
+        "open_questions": result.open_questions,
+        "completed_tasks": [
+            task.to_dict()
+            for task in result.plan.tasks
+            if task.status is ResearchTaskStatus.COMPLETED
+        ],
     }

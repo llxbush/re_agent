@@ -54,6 +54,7 @@ def test_research_orchestrator_runs_dynamic_plan_act_observe_loop() -> None:
     payload = result.to_dict()
     assert payload["context"]["open_questions"] == result.open_questions
     assert payload["plan"]["tasks"][0]["status"] == "completed"
+    assert payload["synthesis"]["mode"] == "rule_based"
 
 
 def test_single_symbol_research_workflow_is_entrypoint_not_fixed_pipeline() -> None:

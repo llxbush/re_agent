@@ -1,17 +1,19 @@
 # 后端架构
 
 后端按分层架构设计。Agent 应该调用稳定的内部工具，而不是直接依赖某个外部数据源的 API。
+LLM 当前以 DeepSeek 为主力大脑，但通过 OpenAI-compatible 适配层接入，方便后续切换或并用其他模型。
 
 ## 目标结构
 
 ```mermaid
 flowchart TD
     UI["Web / CLI"] --> API["api<br/>FastAPI 路由"]
-    API --> WF["workflows<br/>研究流程编排"]
+    API --> SVC["services<br/>业务用例编排"]
+    SVC --> WF["workflows<br/>研究流程编排"]
     WF --> AG["agents<br/>财报/消息/技术/风险"]
+    AG --> LLM["llm<br/>DeepSeek / OpenAI-compatible"]
     AG --> TOOLS["tools<br/>Agent 可调用工具"]
-    TOOLS --> SVC["services<br/>业务用例编排"]
-    SVC --> DATA["data<br/>数据源适配与归一化"]
+    TOOLS --> DATA["data<br/>数据源适配与归一化"]
     SVC --> STORE["storage<br/>仓储与持久化"]
     DATA --> EXT["外部数据源<br/>Tushare / AkShare / CNINFO / HKEX / SEC"]
     DATA --> QMYSQL["quant MySQL<br/>已有行情与均线"]
@@ -50,6 +52,8 @@ ResearchOrchestrator
 早期版本先使用规则版 Planner / Executor，保证行为可测试、可复现。
 后续可以把 Planner 或 Synthesizer 替换为 LLM，但数据获取、财务计算和基础分析仍通过确定性 tools / specialist agents 完成。
 
+当前已完成第一版 LLM synthesize 切片：规则版 workflow 先生成 `ResearchResult`，再由 `ResearchSynthesisAgent` 调用 LLM 生成自然语言结论。没有配置 LLM 时，系统仍回退到规则版输出。
+
 ## 数据层方向
 
 项目以 A股为优先市场。
@@ -78,11 +82,45 @@ ResearchOrchestrator
 
 这个分工可以避免重复下载大规模行情，同时保留本项目调试 Agent 所需的可复现原始响应。
 
-## 近期开发顺序
+## Tool 建设方向
 
-1. 数据 Provider 接口和归一化模型。
-2. A股结构化财报 Provider。
-3. 本地缓存和原始响应归档。
-4. Agent 可调用的数据工具。
-5. 单股票研究工作流。
-6. Watchlist 和投资假设追踪。
+LLM 只负责规划、解释、归纳和追问，涉及价格、财务、公告和新闻事实时必须通过 tool 获取。
+
+优先级：
+
+1. 日 K 行情 tool：读取 `quant` MySQL 中已经同步好的完整日线数据，提供区间 OHLCV、前后复权价格、涨跌幅、均线、成交额、波动率和最近交易日摘要。
+2. 基本面 tool：把现有 AkShare/Tushare 原型升级为稳定财报工具，统一三表、核心指标、同比/环比、利润质量、资产负债和现金流检查。
+3. 公告 tool：优先接巨潮等官方披露源，用于年报、季报、重大事项公告和问询函等高可信文本。
+4. 新闻 tool：先做来源可追踪的轻量聚合、去重、缓存和摘要。爬虫可以作为补充，但不能绕过来源记录和时间戳。
+
+## 当前实现状态
+
+已完成第一条可跑通的规则版单股票研究链路，并接入了第一版 LLM 归纳切片：
+
+```text
+POST /research/single-symbol
+  -> ResearchService
+  -> SingleSymbolResearchWorkflow
+  -> ResearchOrchestrator
+  -> FundamentalAgent
+  -> tools/financials.py
+  -> AkShareProvider + JsonFileCache
+  -> optional ResearchSynthesisAgent
+  -> DeepSeek / OpenAI-compatible LLM
+```
+
+当前 `FundamentalAgent` 还不是 LLM Agent，而是基于确定性规则解释财务工具输出。
+它已经可以对 A股单股票给出结构化的 `rating`、`confidence`、`thesis`、`findings` 和 `open_questions`。
+配置 LLM 后，最终 `thesis` 可以由 LLM 基于结构化结果重新归纳；结构化 facts 仍来自规则版 workflow 和确定性 tools。
+
+## 下一步方向
+
+短期优先把 DeepSeek 与确定性 tools 打通。
+
+下一步建议：
+
+1. 新增聊天式入口，让调用方只传用户原话和页面上下文，由 `re_agent` 判断是否触发股票研究、行情查询、财报分析或新闻检索。
+2. 先建设日 K 行情 tool，直接读取 `quant` MySQL，约束 LLM 不编造价格数据。
+3. 梳理基本面数据层，确定 AkShare、Tushare、巨潮公告分别承担的边界。
+4. 新闻侧先做可追踪来源和缓存，再决定是否需要专门爬虫。
+5. 后续再做 `ResearchSession` 持久化、上下文压缩和持续对话。

@@ -2,6 +2,7 @@
 
 from re_agent.workflows.research_context import ResearchContext, ResearchFact, ResearchFinding, ResearchObservation
 from re_agent.workflows.research_orchestrator import (
+    AgentResearchSynthesizer,
     DefaultResearchObserver,
     DefaultResearchSynthesizer,
     ResearchOrchestrator,
@@ -14,6 +15,7 @@ from re_agent.workflows.research_plan import ResearchPlan, ResearchTask, Researc
 from re_agent.workflows.single_symbol_research import SingleSymbolResearchWorkflow
 
 __all__ = [
+    "AgentResearchSynthesizer",
     "DefaultResearchObserver",
     "DefaultResearchSynthesizer",
     "ResearchContext",

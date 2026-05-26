@@ -1,16 +1,49 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-from os import getenv
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-@dataclass(frozen=True)
-class Settings:
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        populate_by_name=True,
+    )
+
     app_name: str = "Investment Research Agent"
-    environment: str = getenv("RE_AGENT_ENV", "local")
-    tushare_token: str | None = getenv("TUSHARE_TOKEN")
-    quant_mysql_url: str | None = getenv("QUANT_MYSQL_URL")
-    sec_user_agent: str = getenv("RE_AGENT_SEC_USER_AGENT", "re-agent research contact@example.com")
+    environment: str = Field(default="local", validation_alias="RE_AGENT_ENV")
+    tushare_token: str | None = Field(default=None, validation_alias="TUSHARE_TOKEN")
+    quant_mysql_url: str | None = Field(default=None, validation_alias="QUANT_MYSQL_URL")
+    sec_user_agent: str = Field(
+        default="re-agent research contact@example.com",
+        validation_alias="RE_AGENT_SEC_USER_AGENT",
+    )
+    llm_provider: str = Field(
+        default="openai-compatible",
+        validation_alias="RE_AGENT_LLM_PROVIDER",
+    )
+    llm_base_url: str | None = Field(
+        default=None,
+        validation_alias="RE_AGENT_LLM_BASE_URL",
+    )
+    llm_chat_completions_path: str = Field(
+        default="/chat/completions",
+        validation_alias="RE_AGENT_LLM_CHAT_COMPLETIONS_PATH",
+    )
+    llm_api_key: str | None = Field(
+        default=None,
+        validation_alias="RE_AGENT_LLM_API_KEY",
+    )
+    llm_model: str = Field(
+        default="local-default",
+        validation_alias="RE_AGENT_LLM_MODEL",
+    )
+    llm_timeout_seconds: float = Field(
+        default=60.0,
+        validation_alias="RE_AGENT_LLM_TIMEOUT_SECONDS",
+    )
 
 
 def get_settings() -> Settings:
