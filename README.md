@@ -53,6 +53,7 @@ LLM API key 只放在本地环境变量或 `.env` 中，不提交到仓库。
 - `llm/` 统一 LLM 适配层，支持 Fake LLM 和 OpenAI-compatible chat completions。
 - `ResearchSynthesisAgent`：把规则版研究结果归纳成自然语言结论。
 - `POST /llm/complete`：本地调试用的通用 LLM 补全接口。
+- `tools/market_data.py`：读取真实日 K，并生成区间表现、均线、成交量、波动率、最大回撤等行情摘要。
 
 当前测试：
 
@@ -141,6 +142,21 @@ from re_agent.storage.cache import JsonFileCache
 provider = AkShareProvider(cache=JsonFileCache(Path(".data/cache")))
 ```
 
+如果要优先读取 `quant` MySQL 中的日 K：
+
+```python
+from re_agent.data.providers.quant_mysql_provider import QuantMysqlMarketDataProvider
+from re_agent.tools.market_data import build_daily_k_summary
+
+provider = QuantMysqlMarketDataProvider(database_url="mysql+pymysql://root:<password>@127.0.0.1:3306/quant?charset=utf8mb4")
+summary = build_daily_k_summary(provider, "600519", periods=60, adjust="qfq")
+```
+
+`build_daily_k_summary` 会输出适合 Agent/LLM 消费的结构化行情摘要，包括最新交易日、区间涨跌幅、均线、成交量/成交额、波动率、最大回撤和最近若干根日 K。
+其中 `data_quality` 是工具层生成的数据可用性提示，会区分成交量/成交额的 `NULL` 和 `0`，并提示交易日间隔较大的情况。
+
+本地已用 `quant` MySQL 验证 `600519` 的日 K 摘要链路可以跑通。注意 `QUANT_MYSQL_URL` 属于本地 `.env` 配置，不提交到仓库。
+
 ## 架构
 
 见 [ARCHITECTURE.md](ARCHITECTURE.md)。
@@ -153,11 +169,17 @@ provider = AkShareProvider(cache=JsonFileCache(Path(".data/cache")))
 
 - LLM：DeepSeek 作为当前主力大脑；保留 OpenAI-compatible 适配层，方便之后切换其他模型。
 - 聊天入口：让调用方传用户原话和页面上下文，由 `re_agent` 判断是否触发股票研究、行情查询、财报分析或新闻检索。
-- 行情 tools：优先读取隔壁 `quant` 项目已同步到 MySQL 的完整日 K 数据，给 LLM 提供真实 OHLCV、复权价格、均线和区间统计，防止编造股价数据。
+- 行情 tools：第一版日 K 摘要工具已完成；下一步把它接入聊天式研究入口，让 LLM 必须通过 tool 获取真实 OHLCV、复权价格、均线和区间统计。
 - 基本面 tools：把当前 AkShare/Tushare 原型沉淀成稳定的财报数据层，覆盖三表、核心财务指标、同比/环比、利润质量、偿债和现金流检查。
 - 新闻/公告 tools：公告和财报原文优先走巨潮等官方披露源；新闻先做轻量聚合与缓存，再考虑爬虫。爬虫只作为缺失数据兜底，不作为事实层唯一来源。
 
 保留当前确定性工具和规则版 Agent 作为事实底座。LLM 先负责表达、追问、解释和总结，不直接编造数据。
+
+当前未完成事项：
+
+- 把日 K 行情 tool 接入聊天式研究入口，让 LLM 在回答价格、走势、均线和波动率问题时必须先取真实数据。
+- 梳理 `quant` MySQL 多数据源同日记录的优先级和去重策略，避免同一交易日重复进入统计窗口。
+- 继续建设基本面 tool，补齐更稳定的三表、核心指标、公告原文和财报事实引用。
 
 ## 数据源策略
 

@@ -113,6 +113,9 @@ POST /research/single-symbol
 它已经可以对 A股单股票给出结构化的 `rating`、`confidence`、`thesis`、`findings` 和 `open_questions`。
 配置 LLM 后，最终 `thesis` 可以由 LLM 基于结构化结果重新归纳；结构化 facts 仍来自规则版 workflow 和确定性 tools。
 
+日 K 行情 tool 已完成第一版：`tools/market_data.py` 可以基于 `MarketDataProvider` 读取真实日线数据，并输出区间表现、均线、成交量/成交额、波动率、最大回撤和最近日 K 明细。实际数据源优先使用 `QuantMysqlMarketDataProvider` 读取 `quant` MySQL。
+`data_quality` 由工具层生成，用于提示返回根数不足、成交量/成交额为 `NULL` 或 `0`、以及交易日间隔较大的情况。本地已用 `quant` MySQL 验证 `600519` 的日 K 摘要链路可用。
+
 ## 下一步方向
 
 短期优先把 DeepSeek 与确定性 tools 打通。
@@ -120,7 +123,8 @@ POST /research/single-symbol
 下一步建议：
 
 1. 新增聊天式入口，让调用方只传用户原话和页面上下文，由 `re_agent` 判断是否触发股票研究、行情查询、财报分析或新闻检索。
-2. 先建设日 K 行情 tool，直接读取 `quant` MySQL，约束 LLM 不编造价格数据。
-3. 梳理基本面数据层，确定 AkShare、Tushare、巨潮公告分别承担的边界。
-4. 新闻侧先做可追踪来源和缓存，再决定是否需要专门爬虫。
-5. 后续再做 `ResearchSession` 持久化、上下文压缩和持续对话。
+2. 把日 K 行情 tool 接入聊天式研究入口，约束 LLM 不编造价格数据。
+3. 梳理 `quant` MySQL 多数据源同日记录的优先级和去重策略，避免同一交易日重复进入统计窗口。
+4. 梳理基本面数据层，确定 AkShare、Tushare、巨潮公告分别承担的边界。
+5. 新闻侧先做可追踪来源和缓存，再决定是否需要专门爬虫。
+6. 后续再做 `ResearchSession` 持久化、上下文压缩和持续对话。
