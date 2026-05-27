@@ -54,6 +54,25 @@ ResearchOrchestrator
 
 当前已完成第一版 LLM synthesize 切片：规则版 workflow 先生成 `ResearchResult`，再由 `ResearchSynthesisAgent` 调用 LLM 生成自然语言结论。没有配置 LLM 时，系统仍回退到规则版输出。
 
+第一版聊天入口 `POST /chat` 已落地：
+
+```text
+ChatService
+  -> ChatUnderstandingAgent(LLM JSON, 意图和实体分诊)
+  -> tools/symbol_search.py
+     -> QuantSymbolSearchProvider(quant /api/stocks/search)
+  -> if intent == single_stock_research:
+       ResearchService
+         -> SingleSymbolResearchWorkflow
+            -> specialist agents / tools
+     else:
+       普通聊天回复 / 澄清问题
+```
+
+聊天入口不要求调用方传确定的 `symbol`。`re_agent` 先让 LLM 从用户原话中抽取股票名称片段，再通过股票候选搜索 tool 调用 `quant` 搜索确认 symbol。
+如果没有股票、股票不存在或候选存在歧义，接口会返回 `status=needs_clarification`，由前端继续展示追问。
+`ChatUnderstandingAgent` 只负责判断能力域、标准化 intent 和抽取原文实体，不直接执行研究任务；真正的研究执行仍由 `ResearchService -> workflow -> agents/tools` 完成。
+
 ## 数据层方向
 
 项目以 A股为优先市场。
@@ -115,6 +134,18 @@ POST /research/single-symbol
 
 日 K 行情 tool 已完成第一版：`tools/market_data.py` 可以基于 `MarketDataProvider` 读取真实日线数据，并输出区间表现、均线、成交量/成交额、波动率、最大回撤和最近日 K 明细。实际数据源优先使用 `QuantMysqlMarketDataProvider` 读取 `quant` MySQL。
 `data_quality` 由工具层生成，用于提示返回根数不足、成交量/成交额为 `NULL` 或 `0`、以及交易日间隔较大的情况。本地已用 `quant` MySQL 验证 `600519` 的日 K 摘要链路可用。
+
+## 与 quant 的边界
+
+`quant` 是用户工作台和会话系统，负责 Web UI、`session_id`、消息历史、页面上下文、用户可见记录和后续审计。
+`re_agent` 是研究智能服务，负责理解用户问题、规划研究步骤、调用确定性 tools、生成回答，以及维护 agent 侧长期 memory。
+
+两类状态需要分开：
+
+- 会话记录：用户说过什么、助手回复什么、当时页面和股票上下文是什么。主记录应保存在 `quant`。
+- Agent memory：从会话和研究结果中提炼出的偏好、假设、风险关注点和可复用研究结论。由 `re_agent` 判断、写入和检索。
+
+未来聊天入口应由 `quant` 传入最近消息和工作台上下文，`re_agent` 返回回答、意图、tool 调用摘要、引用和 memory 更新提示。`re_agent` 不直接接管 `quant` 的聊天 UI 生命周期。
 
 ## 下一步方向
 

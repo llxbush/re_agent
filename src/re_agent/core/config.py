@@ -44,6 +44,18 @@ class Settings(BaseSettings):
         default=60.0,
         validation_alias="RE_AGENT_LLM_TIMEOUT_SECONDS",
     )
+    quant_service_base_url: str = Field(
+        default="http://127.0.0.1:8000",
+        validation_alias="RE_AGENT_QUANT_BASE_URL",
+    )
+    quant_stock_search_path: str = Field(
+        default="/api/stocks/search",
+        validation_alias="RE_AGENT_QUANT_STOCK_SEARCH_PATH",
+    )
+    quant_service_timeout_seconds: float = Field(
+        default=10.0,
+        validation_alias="RE_AGENT_QUANT_TIMEOUT_SECONDS",
+    )
 
 
 def get_settings() -> Settings:

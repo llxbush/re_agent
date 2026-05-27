@@ -29,6 +29,22 @@ class CompanyIdentity:
 
 
 @dataclass(frozen=True)
+class StockCandidate:
+    symbol: str
+    name: str | None = None
+    market: str = "CN"
+    source: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "symbol": self.symbol,
+            "name": self.name,
+            "market": self.market,
+            "source": self.source,
+        }
+
+
+@dataclass(frozen=True)
 class FinancialMetric:
     symbol: str
     market: Market

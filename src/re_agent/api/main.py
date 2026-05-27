@@ -3,6 +3,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from re_agent.api.routes.chat import router as chat_router
 from re_agent.api.routes.health import router as health_router
 from re_agent.api.routes.llm import router as llm_router
 from re_agent.api.routes.research import router as research_router
@@ -24,6 +25,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.include_router(chat_router)
     app.include_router(health_router)
     app.include_router(llm_router)
     app.include_router(research_router)

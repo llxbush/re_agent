@@ -53,7 +53,10 @@ LLM API key 只放在本地环境变量或 `.env` 中，不提交到仓库。
 - `llm/` 统一 LLM 适配层，支持 Fake LLM 和 OpenAI-compatible chat completions。
 - `ResearchSynthesisAgent`：把规则版研究结果归纳成自然语言结论。
 - `POST /llm/complete`：本地调试用的通用 LLM 补全接口。
+- `ChatUnderstandingAgent`：通用 chat 的意图和实体分诊层，负责判断是否进入研究能力。
 - `tools/market_data.py`：读取真实日 K，并生成区间表现、均线、成交量、波动率、最大回撤等行情摘要。
+- `tools/symbol_search.py`：股票候选搜索工具，当前 Provider 通过 `quant /api/stocks/search` 召回候选。
+- `POST /chat`：第一版聊天入口，接收用户原话和最近消息，由 `re_agent` 判断闲聊、股票研究或澄清需求。
 
 当前测试：
 
@@ -107,6 +110,19 @@ curl -X POST http://127.0.0.1:8010/llm/complete \
   -H "Content-Type: application/json" \
   -d '{"messages":[{"role":"user","content":"用一句话说明你已接入。"}]}'
 ```
+
+聊天入口：
+
+```bash
+curl -X POST http://127.0.0.1:8010/chat \
+  -H "Content-Type: application/json" \
+  -d '{"session_id":"local-demo","message":"我觉得山西汾酒这只票不太行，你帮我看看？","messages":[],"context":{"source":"quant","market":"CN"}}'
+```
+
+`/chat` 会先通过 `ChatUnderstandingAgent` 做结构化理解：判断能力域和 intent，并从自然语言中抽取股票名称片段。
+如果需要确认股票，`re_agent` 会通过 `tools/symbol_search.py` 调用股票候选 Provider；默认 Provider 连接 `quant` 的股票搜索接口，配置为 `RE_AGENT_QUANT_BASE_URL=http://127.0.0.1:8000`、`RE_AGENT_QUANT_STOCK_SEARCH_PATH=/api/stocks/search`。
+LLM 不直接决定股票代码；最终 symbol 必须来自股票搜索结果。遇到多候选时会返回 `status=needs_clarification` 和 `clarification.options`。
+当 intent 被标准化为 `single_stock_research` 且股票已确认时，`ChatService` 会进入 `ResearchService`，由既有单股研究 workflow 执行研究；普通闲聊不会进入 workflow。
 
 ## 数据 Provider 示例
 
@@ -180,6 +196,14 @@ summary = build_daily_k_summary(provider, "600519", periods=60, adjust="qfq")
 - 把日 K 行情 tool 接入聊天式研究入口，让 LLM 在回答价格、走势、均线和波动率问题时必须先取真实数据。
 - 梳理 `quant` MySQL 多数据源同日记录的优先级和去重策略，避免同一交易日重复进入统计窗口。
 - 继续建设基本面 tool，补齐更稳定的三表、核心指标、公告原文和财报事实引用。
+
+## 与 quant 的协作边界
+
+`quant` 负责用户工作台：Web 聊天框、`session_id`、消息历史、页面上下文、会话列表和用户可见审计。
+`re_agent` 负责研究智能：意图识别、研究规划、tool 调用、回答生成，以及从会话中提炼可复用的 agent memory。
+
+对话原文和上下文快照应由 `quant` 作为主记录保存；`re_agent` 的 memory 不是聊天记录备份，而是经过策略筛选后的长期偏好、研究假设、风险关注点和事实摘要。
+未来聊天接口应让 `quant` 传入用户原话、最近消息和页面上下文，由 `re_agent` 返回回答、意图、引用、tool 调用摘要和可选的 memory 更新提示。
 
 ## 数据源策略
 
